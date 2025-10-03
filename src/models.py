@@ -12,6 +12,7 @@ class Stat2ELO(nn.Module):
             for _ in range(num_layers - 2):
                 self.layers.extend([nn.Linear(hidden_dim, hidden_dim), nn.ReLU()])
             self.layers.extend([nn.Linear(hidden_dim, 1)])
+            self.layers = nn.ModuleList(self.layers)
 
     # Predict scores for a single team
     def forward(self, x):
@@ -21,7 +22,7 @@ class Stat2ELO(nn.Module):
 
     # Predict probability of A winning against B
     def probs(self, a, b):
-        return 1 / (1 + torch.exp(self(b) - self(a)))
+        return (1 / (1 + torch.exp(self(b) - self(a)))).squeeze(-1)
     
 if __name__ == '__main__':
     model = Stat2ELO(18, 1)

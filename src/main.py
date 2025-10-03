@@ -1,0 +1,123 @@
+import argparse
+from tqdm import tqdm, trange
+
+import torch
+import numpy as np
+from torch import nn
+from torch.utils.data import DataLoader
+
+from dataset import NHLDatset
+from models import Stat2ELO
+from utils import process_years
+
+
+def train(args):
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
+
+    train_dataset = NHLDatset(args.train_years, args.data_path)
+    test_dataset = NHLDatset(args.test_years, args.data_path)
+
+    train_dataloader = DataLoader(
+        train_dataset, batch_size=args.bs, shuffle=True, drop_last=True, num_workers=8
+    )
+    test_dataloader = DataLoader(
+        test_dataset, batch_size=args.bs, shuffle=False, num_workers=8
+    )
+
+    model = Stat2ELO(args.input_dim, args.num_layers, args.hidden_dim)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
+    lr_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=(len(train_dataset) // args.bs * args.n_epoch))
+    loss_fn = nn.BCELoss()
+
+    model.train()
+    print('Start training')
+    train_losses   = []
+    train_accuracy = []
+    test_losses    = []
+    test_accuracy  = []
+    for i in range(args.n_epoch):
+        pbar_train = tqdm(train_dataloader, miniters=1)
+        train_losses.append([])
+        train_accuracy.append([])
+        for (teamA_stats, teamB_stats, teamA_won) in pbar_train:
+            if np.random.rand() < 0.5:
+                preds  = model.probs(teamA_stats, teamB_stats)
+                target = teamA_won
+            else:
+                preds  = model.probs(teamB_stats, teamB_stats)
+                target = 1 - teamA_won
+            loss = loss_fn(preds, target)
+
+            loss.backward()
+            optimizer.step()
+            lr_scheduler.step()
+            model.zero_grad()
+
+            train_losses[-1].append(loss.item())
+            train_accuracy[-1].append((((target.argmax(dim=-1) >= 0.5) == target).sum() / target.shape[0]).item())
+        print(f'[Epoch {i+1}/{args.n_epoch}]: Training loss = {sum(train_losses[-1]) / len(train_losses[-1]):.04f}, Training accuracy = {sum(train_accuracy[-1]) / len(train_accuracy[-1]):.03f}')
+
+        pbar_test = tqdm(test_dataloader, miniters=1)
+        test_losses.append([])
+        test_accuracy.append([])
+        for (teamA_stats, teamB_stats, teamA_won) in pbar_test:
+            if np.random.rand() < 0.5:
+                preds  = model.probs(teamA_stats, teamB_stats)
+                target = teamA_won
+            else:
+                preds  = model.probs(teamB_stats, teamB_stats)
+                target = 1 - teamA_won
+            loss = loss_fn(preds, target)
+
+            loss.backward()
+            optimizer.step()
+            lr_scheduler.step()
+            model.zero_grad()
+            
+            test_losses[-1].append(loss.item())
+            test_accuracy[-1].append((((target.argmax(dim=-1) >= 0.5) == target).sum() / target.shape[0]).item())
+        print(f'[Epoch {i+1}/{args.n_epoch}]: Testing loss = {sum(test_losses[-1]) / len(test_losses[-1]):.04f}, Testing accuracy = {sum(test_accuracy[-1]) / len(test_accuracy[-1]):.03f}')
+
+    torch.save(model.state_dict(), args.save_model_path)
+
+def test(args):
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
+
+    model = Stat2ELO(args.input_dim, args.num_layers, args.hidden_dim)
+    model.load_state_dict(torch.load(args.save_model_path, weights_only=True))
+    # test_dataset = NHLDatset(args.test_years, args.data_path)
+    # test_dataloader = DataLoader(
+    #     test_dataset, batch_size=args.bs, shuffle=False, num_workers=8
+    # )
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--data_path', type=str, default='data/data.csv', help='Path to the data file.')
+    parser.add_argument('--save_model_path', type=str, default='model/model.pth', help='Path to the save the model parameters.')
+    parser.add_argument('--no_train', action='store_true', help='Specify to not run training.')
+    parser.add_argument('--no_test', action='store_true', help='Specify to not run training.')
+
+    # Train/test split
+    parser.add_argument('--train_years', type=str, default='2006-2020', help='Range of years separated by comma (use dash for ranged). For example, "python main.py --train_years 2006,2007,2015-2019"')
+    parser.add_argument('--test_years', type=str, default='2021-2024', help='Range of years separated by comma (use dash for ranged). For example, "python main.py --train_years 2006,2007,2015-2019"')
+
+    # Model hyper-parameters
+    parser.add_argument('--input_dim', type=int, default=18, help='Number of dimensions for model input. If there are $k$ stats for both teams, then the value should be $k$.')
+    parser.add_argument('--num_layers', type=int, default=1, help='Number of layers for the model.')
+    parser.add_argument('--hidden_dim', type=int, default=32, help='Dimension for hidden layers.')
+
+    # Training hyper-parameters
+    parser.add_argument('--n_epoch', type=int, default=50, help='Number of epochs to train the model.')
+    parser.add_argument('--lr', type=float, default=1e-2, help='Learning rate for training.')
+    parser.add_argument('--bs', type=int, default=128, help='Batch size for training.')
+    parser.add_argument('--seed', type=int, default=777, help='Random seed.')
+
+    args = parser.parse_args()
+    args.train_years = process_years(args.train_years)
+    args.test_years = process_years(args.test_years)
+    
+    if not args.no_train:
+        train(args)
+    if not args.no_test:
+        test(args)

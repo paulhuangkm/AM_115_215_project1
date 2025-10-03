@@ -11,9 +11,9 @@ class NHLDatset(Dataset):
         df = pd.read_csv(csv_path)
         df = df[df['year'].isin(years)]
 
-        self.team_A     = df[df.columns[df.columns.str.startswith('teamA') & ~df.columns.str.endswith('won')]].to_numpy()
-        self.team_B     = df[df.columns[df.columns.str.startswith('teamB')]].to_numpy()
-        self.team_A_won = df[['teamA_won']].to_numpy()
+        self.team_A     = df[df.columns[df.columns.str.startswith('teamA') & ~df.columns.str.endswith('won')]].to_numpy(dtype=np.float32)
+        self.team_B     = df[df.columns[df.columns.str.startswith('teamB')]].to_numpy(dtype=np.float32)
+        self.team_A_won = df[['teamA_won']].to_numpy(dtype=np.float32)
         assert not np.isnan(self.team_A).any() and not np.isnan(self.team_B).any() and not np.isnan(self.team_A_won).any(), \
                 'NaN found'
 
