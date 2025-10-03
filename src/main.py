@@ -7,7 +7,7 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from dataset import NHLDatset
-from models import Stat2ELO
+from models import Stat2ELO, OrdinaryLogistic
 from utils import process_years
 
 
@@ -22,7 +22,7 @@ def train(args):
         train_dataset, batch_size=args.bs, shuffle=True, drop_last=True, num_workers=8
     )
     test_dataloader = DataLoader(
-        test_dataset, batch_size=args.bs, shuffle=False, num_workers=8
+        test_dataset, batch_size=len(test_dataset), shuffle=False, num_workers=8
     )
 
     model = Stat2ELO(args.input_dim, args.num_layers, args.hidden_dim)
@@ -30,7 +30,6 @@ def train(args):
     lr_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=(len(train_dataset) // args.bs * args.n_epoch))
     loss_fn = nn.BCELoss()
 
-    model.train()
     print('Start training')
     train_losses   = []
     train_accuracy = []
@@ -40,12 +39,13 @@ def train(args):
         pbar_train = tqdm(train_dataloader, miniters=1)
         train_losses.append([])
         train_accuracy.append([])
+        model.train()
         for (teamA_stats, teamB_stats, teamA_won) in pbar_train:
             if np.random.rand() < 0.5:
                 preds  = model.probs(teamA_stats, teamB_stats)
                 target = teamA_won
             else:
-                preds  = model.probs(teamB_stats, teamB_stats)
+                preds  = model.probs(teamB_stats, teamA_stats)
                 target = 1 - teamA_won
             loss = loss_fn(preds, target)
 
@@ -55,9 +55,10 @@ def train(args):
             model.zero_grad()
 
             train_losses[-1].append(loss.item())
-            train_accuracy[-1].append((((target.argmax(dim=-1) >= 0.5) == target).sum() / target.shape[0]).item())
+            train_accuracy[-1].append((((preds >= 0.5) == target).sum() / target.shape[0]).item())
         print(f'[Epoch {i+1}/{args.n_epoch}]: Training loss = {sum(train_losses[-1]) / len(train_losses[-1]):.04f}, Training accuracy = {sum(train_accuracy[-1]) / len(train_accuracy[-1]):.03f}')
 
+        model.eval()
         pbar_test = tqdm(test_dataloader, miniters=1)
         test_losses.append([])
         test_accuracy.append([])
@@ -66,7 +67,7 @@ def train(args):
                 preds  = model.probs(teamA_stats, teamB_stats)
                 target = teamA_won
             else:
-                preds  = model.probs(teamB_stats, teamB_stats)
+                preds  = model.probs(teamB_stats, teamA_stats)
                 target = 1 - teamA_won
             loss = loss_fn(preds, target)
 
@@ -76,7 +77,7 @@ def train(args):
             model.zero_grad()
             
             test_losses[-1].append(loss.item())
-            test_accuracy[-1].append((((target.argmax(dim=-1) >= 0.5) == target).sum() / target.shape[0]).item())
+            test_accuracy[-1].append((((preds >= 0.5) == target).sum() / target.shape[0]).item())
         print(f'[Epoch {i+1}/{args.n_epoch}]: Testing loss = {sum(test_losses[-1]) / len(test_losses[-1]):.04f}, Testing accuracy = {sum(test_accuracy[-1]) / len(test_accuracy[-1]):.03f}')
 
     torch.save(model.state_dict(), args.save_model_path)
@@ -111,7 +112,7 @@ if __name__ == '__main__':
     parser.add_argument('--n_epoch', type=int, default=50, help='Number of epochs to train the model.')
     parser.add_argument('--lr', type=float, default=1e-2, help='Learning rate for training.')
     parser.add_argument('--bs', type=int, default=128, help='Batch size for training.')
-    parser.add_argument('--seed', type=int, default=777, help='Random seed.')
+    parser.add_argument('--seed', type=int, default=42, help='Random seed.')
 
     args = parser.parse_args()
     args.train_years = process_years(args.train_years)
