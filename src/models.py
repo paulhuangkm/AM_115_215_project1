@@ -1,0 +1,41 @@
+import torch
+from torch import nn
+
+class DNN_ELO(nn.Module):
+
+    def __init__(self, input_dim=18, num_layers=1, mid_dim=32):
+        super(DNN_ELO, self).__init__()
+        if num_layers == 1:
+            self.layers = nn.ModuleList([nn.Linear(input_dim, 1)])
+        else:
+            self.layers = [nn.Linear(input_dim, mid_dim), nn.ReLU()]
+            for _ in range(num_layers - 2):
+                self.layers.extend([nn.Linear(mid_dim, mid_dim), nn.ReLU()])
+            self.layers.extend([nn.Linear(mid_dim, 1)])
+
+    # Predict scores for a single team
+    def forward(self, x):
+        for l in self.layers:
+            x = l(x)
+        return x
+
+    # Predict probability of A winning against B
+    def probs(self, a, b):
+        return 1 / (1 + torch.exp(self(b) - self(a)))
+    
+if __name__ == '__main__':
+    model = DNN_ELO(18, 1)
+    output = model(torch.randn(10, 18))
+    print(output.shape)
+    print(output)
+    output = model.probs(torch.randn(10, 18), torch.randn(10, 18))
+    print(output.shape)
+    print(output)
+
+    model = DNN_ELO(18, 4, 4)
+    output = model(torch.randn(4, 18))
+    print(output.shape)
+    print(output)
+    output = model.probs(torch.randn(4, 18), torch.randn(4, 18))
+    print(output.shape)
+    print(output)
