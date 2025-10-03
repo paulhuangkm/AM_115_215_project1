@@ -1,10 +1,10 @@
 import torch
 from torch import nn
 
-class DNN_ELO(nn.Module):
+class Stat2ELO(nn.Module):
 
     def __init__(self, input_dim=18, num_layers=1, hidden_dim=32):
-        super(DNN_ELO, self).__init__()
+        super(Stat2ELO, self).__init__()
         if num_layers == 1:
             self.layers = nn.ModuleList([nn.Linear(input_dim, 1)])
         else:
@@ -24,7 +24,7 @@ class DNN_ELO(nn.Module):
         return 1 / (1 + torch.exp(self(b) - self(a)))
     
 if __name__ == '__main__':
-    model = DNN_ELO(18, 1)
+    model = Stat2ELO(18, 1)
     output = model(torch.randn(10, 18))
     print(output.shape)
     print(output)
@@ -32,7 +32,7 @@ if __name__ == '__main__':
     print(output.shape)
     print(output)
 
-    model = DNN_ELO(18, 4, 4)
+    model = Stat2ELO(18, 4, 4)
     output = model(torch.randn(4, 18))
     print(output.shape)
     print(output)
