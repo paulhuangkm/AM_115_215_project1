@@ -76,11 +76,6 @@ def train(args):
                 target = 1 - teamA_won
             loss = loss_fn(preds, target)
 
-            loss.backward()
-            optimizer.step()
-            lr_scheduler.step()
-            model.zero_grad()
-            
             test_losses[-1].append(loss.item())
             test_accuracy[-1].append((((preds >= 0.5) == target).sum() / target.shape[0]).item())
         print(f'[Epoch {i+1}/{args.n_epoch}]: Testing loss = {sum(test_losses[-1]) / len(test_losses[-1]):.04f}, Testing accuracy = {sum(test_accuracy[-1]) / len(test_accuracy[-1]):.03f}')
@@ -92,13 +87,32 @@ def test(args):
     # torch.manual_seed(args.seed)
     # np.random.seed(args.seed)
     # device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    
+    # test_dataset = NHLDatset(args.test_years, args.data_path)
 
+    # test_dataloader = DataLoader(
+    #     test_dataset, batch_size=1, shuffle=False, num_workers=8
+    # )
     # model = Stat2ELO(args.input_dim, args.num_layers, args.hidden_dim)
     # model.load_state_dict(torch.load(args.save_model_path, weights_only=True))
-    # test_dataset = NHLDatset(args.test_years, args.data_path)
-    # test_dataloader = DataLoader(
-    #     test_dataset, batch_size=args.bs, shuffle=False, num_workers=8
-    # )
+
+    # model.eval()
+    # pbar_test = tqdm(test_dataloader, miniters=1)
+    # test_losses = {year: [] for year in args.test_years}
+    # test_accuracy = {year: [] for year in args.test_years}
+    # loss_fn = nn.BCELoss()
+    # for (teamA_stats, teamB_stats, teamA_won) in pbar_test:
+    #     teamA_stats, teamB_stats, teamA_won = teamA_stats.to(device), teamB_stats.to(device), teamA_won.to(device)
+    #     if np.random.rand() < 0.5:
+    #         preds  = model.probs(teamA_stats, teamB_stats)
+    #         target = teamA_won
+    #     else:
+    #         preds  = model.probs(teamB_stats, teamA_stats)
+    #         target = 1 - teamA_won
+    #     loss = loss_fn(preds, target)
+        
+    #     test_losses[-1].append(loss.item())
+    #     test_accuracy[-1].append((((preds >= 0.5) == target).sum() / target.shape[0]).item())
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--data_path', type=str, default='data/data.csv', help='Path to the data file.')
