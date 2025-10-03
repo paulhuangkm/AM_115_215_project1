@@ -137,7 +137,7 @@ def fetch_data(
     
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--years', type=str, default='2006-2024', help='Range of years separated by comma (use dash for ranged). For example, "python main.py --train_years 2006,2007,2015-2019"')
+    parser.add_argument('--years', type=str, default='2006-2024', help='Range of years separated by comma (use dash for ranged). For example, "python main.py --years 2006,2007,2015-2019"')
     parser.add_argument('--stat_names', nargs='+', type=str, default=[
         "faceoffWinPct", "goalsDifferential", "penaltyKillNetPct", "penaltyKillPct",
         "pointPct", "points", "powerPlayNetPct", "powerPlayPct", "shotsAgainstPerGame",
