@@ -14,12 +14,13 @@ from utils import process_years
 def train(args):
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
-
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    
     train_dataset = NHLDatset(args.train_years, args.data_path)
     test_dataset = NHLDatset(args.test_years, args.data_path)
 
     train_dataloader = DataLoader(
-        train_dataset, batch_size=args.bs, shuffle=True, drop_last=True, num_workers=8
+        train_dataset, batch_size=min(args.bs, len(train_dataset)), shuffle=True, drop_last=True, num_workers=8
     )
     test_dataloader = DataLoader(
         test_dataset, batch_size=len(test_dataset), shuffle=False, num_workers=8
@@ -27,8 +28,10 @@ def train(args):
 
     model = Stat2ELO(args.input_dim, args.num_layers, args.hidden_dim)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
-    lr_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=(len(train_dataset) // args.bs * args.n_epoch))
+    lr_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=(len(train_dataset) // min(args.bs, len(train_dataset)) * args.n_epoch))
     loss_fn = nn.BCELoss()
+
+    model.to(device)
 
     print('Start training')
     train_losses   = []
@@ -41,6 +44,7 @@ def train(args):
         train_accuracy.append([])
         model.train()
         for (teamA_stats, teamB_stats, teamA_won) in pbar_train:
+            teamA_stats, teamB_stats, teamA_won = teamA_stats.to(device), teamB_stats.to(device), teamA_won.to(device)
             if np.random.rand() < 0.5:
                 preds  = model.probs(teamA_stats, teamB_stats)
                 target = teamA_won
@@ -63,6 +67,7 @@ def train(args):
         test_losses.append([])
         test_accuracy.append([])
         for (teamA_stats, teamB_stats, teamA_won) in pbar_test:
+            teamA_stats, teamB_stats, teamA_won = teamA_stats.to(device), teamB_stats.to(device), teamA_won.to(device)
             if np.random.rand() < 0.5:
                 preds  = model.probs(teamA_stats, teamB_stats)
                 target = teamA_won
@@ -83,11 +88,13 @@ def train(args):
     torch.save(model.state_dict(), args.save_model_path)
 
 def test(args):
-    torch.manual_seed(args.seed)
-    np.random.seed(args.seed)
+    pass
+    # torch.manual_seed(args.seed)
+    # np.random.seed(args.seed)
+    # device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    model = Stat2ELO(args.input_dim, args.num_layers, args.hidden_dim)
-    model.load_state_dict(torch.load(args.save_model_path, weights_only=True))
+    # model = Stat2ELO(args.input_dim, args.num_layers, args.hidden_dim)
+    # model.load_state_dict(torch.load(args.save_model_path, weights_only=True))
     # test_dataset = NHLDatset(args.test_years, args.data_path)
     # test_dataloader = DataLoader(
     #     test_dataset, batch_size=args.bs, shuffle=False, num_workers=8

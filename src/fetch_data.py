@@ -101,8 +101,8 @@ def process_stats_single_year(year, api_client, team_stats, stat_names, rng):
         team_A_stats_list.append(team_A_stats)
         team_B_stats_list.append(team_B_stats)
         
-        # [team_A_won, year, game_id]
-        extra_info.append([int(game_stat[team_A]['score'] > game_stat[team_B]['score']), year, game_id])
+        # [team_A_won, year, game_id, team_A_id, team_B_id]
+        extra_info.append([int(game_stat[team_A]['score'] > game_stat[team_B]['score']), year, game_id, team_A_id, team_B_id])
         assert game_stat[team_A]['score'] != game_stat[team_B]['score'], 'Tie found (There shouldn\'t be a tie)'
     return team_A_stats_list, team_B_stats_list, extra_info
 
@@ -120,7 +120,7 @@ def fetch_data(
     api_client          = NHLClient()
     team_A_stats        = [] # Elements: stats (of team A)
     team_B_stats        = [] # Elements: stats (of team B)
-    extra_info          = [] # Elements: [team_A_won, year, game_id]
+    extra_info          = [] # Elements: [team_A_won, year, game_id, team_A_id, team_B_id]
 
     # Get regular season stats
     team_stats   = {year: {ele["teamId"]: ele for ele in clean_dicts(api_client.stats.team_summary(year2season(year), year2season(year), game_type_id=2))} for year in years}
@@ -133,7 +133,7 @@ def fetch_data(
     
     team_A_dataframe = pd.DataFrame(team_A_stats, columns=['teamA_' + stat for stat in stat_names])
     team_B_dataframe = pd.DataFrame(team_B_stats, columns=['teamB_' + stat for stat in stat_names])
-    extra_info_dataframe = pd.DataFrame(extra_info, columns=['teamA_won', 'year', 'game_id'])
+    extra_info_dataframe = pd.DataFrame(extra_info, columns=['teamA_won', 'year', 'game_id', 'teamA_id', 'teamB_id'])
 
     return pd.concat([team_A_dataframe, team_B_dataframe, extra_info_dataframe], axis=1)
     

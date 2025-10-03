@@ -1,5 +1,6 @@
 import torch
 from torch import nn
+import math
 
 class Stat2ELO(nn.Module):
 
@@ -8,16 +9,19 @@ class Stat2ELO(nn.Module):
         if num_layers == 1:
             self.layers = nn.ModuleList([nn.Linear(input_dim, 1)])
         else:
-            self.layers = [nn.Linear(input_dim, hidden_dim), nn.ReLU()]
+            self.layers = [nn.Sequential(nn.Linear(input_dim, hidden_dim), nn.ReLU())]
             for _ in range(num_layers - 2):
-                self.layers.extend([nn.Linear(hidden_dim, hidden_dim), nn.ReLU()])
-            self.layers.extend([nn.Linear(hidden_dim, 1)])
+                self.layers.append(nn.Sequential(nn.Linear(hidden_dim, hidden_dim), nn.ReLU()))
+            self.layers.append(nn.Linear(hidden_dim, 1))
             self.layers = nn.ModuleList(self.layers)
 
     # Predict scores for a single team
     def forward(self, x):
         for l in self.layers:
+            residual = x
             x = l(x)
+            if x.shape == residual.shape:
+                x = (x + residual) / math.sqrt(2)
         return x
 
     # Predict probability of A winning against B
@@ -26,15 +30,16 @@ class Stat2ELO(nn.Module):
     
 class OrdinaryLogistic(nn.Module):
 
+
     def __init__(self, input_dim=18, num_layers=1, hidden_dim=32):
         super(OrdinaryLogistic, self).__init__()
         if num_layers == 1:
             self.layers = nn.ModuleList([nn.Linear(input_dim * 2, 1), nn.Sigmoid()])
         else:
-            self.layers = [nn.Linear(input_dim * 2, hidden_dim), nn.ReLU()]
+            self.layers = [nn.Sequential(nn.Linear(input_dim * 2, hidden_dim), nn.ReLU())]
             for _ in range(num_layers - 2):
-                self.layers.extend([nn.Linear(hidden_dim, hidden_dim), nn.ReLU()])
-            self.layers.extend([nn.Linear(hidden_dim, 1), nn.Sigmoid()])
+                self.layers.append(nn.Sequential(nn.Linear(hidden_dim, hidden_dim), nn.ReLU()))
+            self.layers.append(nn.Linear(hidden_dim, 1))
             self.layers = nn.ModuleList(self.layers)
 
     # Predict scores for a single team
