@@ -1,3 +1,4 @@
+from itertools import chain
 def process_years(years):
     years = years.split(',')
     try:
@@ -10,4 +11,4 @@ def process_years(years):
     except:
         print('Invalid years')
         exit(0)
-    return years
+    return list(chain.from_iterable(years))

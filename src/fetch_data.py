@@ -151,8 +151,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
 
     args.years = process_years(args.years)
-    
-    args.years = list(chain.from_iterable(args.years))
+
     dataset = fetch_data(
         years=args.years,
         stat_names=args.stat_names,
