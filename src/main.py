@@ -89,6 +89,7 @@ def test(args):
     
     model = Stat2ELO(args.input_dim, args.num_layers, args.hidden_dim)
     model.load_state_dict(torch.load(args.save_model_path, weights_only=True))
+    model.to(device)
 
     test_losses = {}
     test_accuracy = {}
@@ -113,8 +114,7 @@ def test(args):
                 preds  = model.probs(teamB_stats, teamA_stats)
                 target = 1 - teamA_won
             loss = loss_fn(preds, target)
-            
-            if preds == target:
+            if (preds > 0.5) == target:
                 total_correct += 1
             total_loss += loss
             count += 1
