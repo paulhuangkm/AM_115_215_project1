@@ -130,7 +130,7 @@ if __name__ == '__main__':
     parser.add_argument('--hidden_dim', type=int, default=32, help='Dimension for hidden layers.')
 
     # Training hyper-parameters
-    parser.add_argument('--n_epoch', type=int, default=50, help='Number of epochs to train the model.')
+    parser.add_argument('--n_epoch', type=int, default=20, help='Number of epochs to train the model.')
     parser.add_argument('--lr', type=float, default=1e-2, help='Learning rate for training.')
     parser.add_argument('--bs', type=int, default=128, help='Batch size for training.')
     parser.add_argument('--seed', type=int, default=42, help='Random seed.')
