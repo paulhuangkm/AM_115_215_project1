@@ -3,15 +3,15 @@ from torch import nn
 
 class DNN_ELO(nn.Module):
 
-    def __init__(self, input_dim=18, num_layers=1, mid_dim=32):
+    def __init__(self, input_dim=18, num_layers=1, hidden_dim=32):
         super(DNN_ELO, self).__init__()
         if num_layers == 1:
             self.layers = nn.ModuleList([nn.Linear(input_dim, 1)])
         else:
-            self.layers = [nn.Linear(input_dim, mid_dim), nn.ReLU()]
+            self.layers = [nn.Linear(input_dim, hidden_dim), nn.ReLU()]
             for _ in range(num_layers - 2):
-                self.layers.extend([nn.Linear(mid_dim, mid_dim), nn.ReLU()])
-            self.layers.extend([nn.Linear(mid_dim, 1)])
+                self.layers.extend([nn.Linear(hidden_dim, hidden_dim), nn.ReLU()])
+            self.layers.extend([nn.Linear(hidden_dim, 1)])
 
     # Predict scores for a single team
     def forward(self, x):
