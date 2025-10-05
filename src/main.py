@@ -6,6 +6,7 @@ import torch
 import numpy as np
 from torch import nn
 from torch.utils.data import DataLoader
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 
 from dataset import NHLDatset
 from models import Stat2ELO, OrdinaryLogistic
@@ -91,20 +92,19 @@ def test(args):
     model.load_state_dict(torch.load(args.save_model_path, weights_only=True))
     model.to(device)
 
-    test_losses = {}
-    test_accuracy = {}
+    all_preds = []
+    all_targets = []
     model.eval()
+    print('=' * 50)
     for year in args.test_years:
         test_dataset = NHLDatset([year], args.data_path)
 
         test_dataloader = DataLoader(
-            test_dataset, batch_size=1, shuffle=False, num_workers=8
+            test_dataset, batch_size=args.bs, shuffle=False, num_workers=8
         )
         pbar_test = tqdm(test_dataloader, miniters=1)
-        loss_fn = nn.BCELoss()
-        count = 0
-        total_correct = 0
-        total_loss = 0.
+        cur_preds = []
+        cur_targets = []
         for (teamA_stats, teamB_stats, teamA_won) in pbar_test:
             teamA_stats, teamB_stats, teamA_won = teamA_stats.to(device), teamB_stats.to(device), teamA_won.to(device)
             if np.random.rand() < 0.5:
@@ -113,15 +113,32 @@ def test(args):
             else:
                 preds  = model.probs(teamB_stats, teamA_stats)
                 target = 1 - teamA_won
-            loss = loss_fn(preds, target)
-            if (preds > 0.5) == target:
-                total_correct += 1
-            total_loss += loss
-            count += 1
-        test_losses[year] = total_loss / count
-        test_accuracy[year] = total_correct / count
-    print(test_losses)
-    print(test_accuracy)
+            cur_preds.extend((preds > 0.5).tolist())
+            cur_targets.extend(target.tolist())
+
+        accuracy = accuracy_score(cur_targets, cur_preds)
+        conf_matrix = confusion_matrix(cur_targets, cur_preds)
+        classification_rep = classification_report(cur_targets, cur_preds, digits=4)
+        print(f'Year {year}:')
+        print(f"Accuracy: {accuracy}\n")
+        print("Confusion Matrix:")
+        print(conf_matrix)
+        print("\nClassification Report:")
+        print(classification_rep)
+        print('=' * 50)
+        all_preds.extend(cur_preds)
+        all_targets.extend(cur_targets)
+    
+    accuracy = accuracy_score(all_targets, all_preds)
+    conf_matrix = confusion_matrix(all_targets, all_preds)
+    classification_rep = classification_report(all_targets, all_preds, digits=4)
+    print(f'Total:')
+    print(f"Accuracy: {accuracy}\n")
+    print("Confusion Matrix:")
+    print(conf_matrix)
+    print("\nClassification Report:")
+    print(classification_rep)
+    print('=' * 50)
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--data_path', type=str, default='data/data.csv', help='Path to the data file.')

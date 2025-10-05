@@ -25,6 +25,9 @@ def logistic(x):
 def expected_game_score(team_a_elo, team_b_elo, S=400):
     return logistic((team_a_elo - team_b_elo)/S)
 total_acc = 0.
+all_preds = []
+all_targets = []
+print('=' * 50)
 for year in range(2021, 2025):
     train_data = regular_data[regular_data['year'] == year]
     test_data = playoff_data[playoff_data['year'] == year]
@@ -47,15 +50,33 @@ for year in range(2021, 2025):
             ELO_scores[teamA_id] += K * (teamA_won - p_AB)
             ELO_scores[teamB_id] += K * ((1 - teamA_won) - p_BA)
 
-    correct = 0
-    count   = 0
+    cur_preds = []
+    cur_targets = []
     for index, dp in test_data.iterrows():
         teamA_id, teamB_id, teamA_won = dp['teamA_id'], dp['teamB_id'], dp['teamA_won']
         pred = ELO_scores[teamA_id] > ELO_scores[teamB_id]
-        if pred == teamA_won:
-            correct += 1
-        count += 1
-    print(f'Accuracy = {correct / count}')
-    total_acc += correct / count
+        cur_preds.append(pred)
+        cur_targets.append(teamA_won)
+    accuracy = accuracy_score(cur_targets, cur_preds)
+    conf_matrix = confusion_matrix(cur_targets, cur_preds)
+    classification_rep = classification_report(cur_targets, cur_preds, digits=4)
+    print(f'Year {year}:')
+    print(f"Accuracy: {accuracy}\n")
+    print("Confusion Matrix:")
+    print(conf_matrix)
+    print("\nClassification Report:")
+    print(classification_rep)
+    print('=' * 50)
+    all_preds.extend(cur_preds)
+    all_targets.extend(cur_targets)
 
-print(total_acc / 4)
+accuracy = accuracy_score(all_targets, all_preds)
+conf_matrix = confusion_matrix(all_targets, all_preds)
+classification_rep = classification_report(all_targets, all_preds, digits=4)
+print(f'Total:')
+print(f"Accuracy: {accuracy}\n")
+print("Confusion Matrix:")
+print(conf_matrix)
+print("\nClassification Report:")
+print(classification_rep)
+print('=' * 50)
