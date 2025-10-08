@@ -15,6 +15,9 @@ class Stat2ELO(nn.Module):
             self.layers.append(nn.Linear(hidden_dim, 1))
             self.layers = nn.ModuleList(self.layers)
 
+    def load_checkpoint(self, path):
+        model.load_state_dict(torch.load(path, weights_only=True))
+
     # Predict scores for a single team
     def forward(self, x):
         for l in self.layers:
