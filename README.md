@@ -20,3 +20,11 @@ venv\Scripts\activate
 ```
 pip install -r requirements.txt
 ```
+- Fetch data:
+```
+python3 src/fetch_data.py
+```
+- Run training:
+```
+python3 src/main.py
+```
